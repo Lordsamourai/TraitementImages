@@ -6,6 +6,29 @@
 import cv2 as cv
 import numpy as np
 from matplotlib import pyplot as plt
+import tkinter as tk
+
+root = tk.Tk()
+root.title("Menu Tkinter")
+root.geometry("640x480")
+root.minsize(320, 240)
+
+tk.Label(root, text="Tout ceci est un test").pack(padx=20, pady=20)
+
+# Barre de menus
+menu_bar = tk.Menu(root)
+root.config(menu=menu_bar)
+
+# Menu "Fichier"
+file_menu = tk.Menu(menu_bar, tearoff=0)
+menu_bar.add_cascade(label="Fichier", menu=file_menu)
+
+file_menu.add_command(label="Nouveau")
+file_menu.add_command(label="Ouvrir", command=root.quit)
+
+root.mainloop()
+
+#############################################################################
 
 face_cascade = cv.CascadeClassifier('../haar/haarcascade_frontalface_alt.xml')
 face_cascade_eyes = cv.CascadeClassifier('../haar/haarcascade_eye_tree_eyeglasses.xml')
