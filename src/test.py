@@ -34,9 +34,9 @@ class Application:
 
         tk.Button(cadre, text="Delete all", width=18, command=self.tout_retirer).grid(row=0, column=3, padx=5)
 
-        tk.Button(cadre, text="Left to right", width=18, command=lambda: self.filtres.ajouter_objet("left_to_right", LARGEUR, HAUTEUR)).grid(row=1, column=0, padx=5, pady=5)
+        tk.Button(cadre, text="Left to right", width=18, command=lambda: self.filtres.ajouter_cerf("left_to_right", LARGEUR, HAUTEUR)).grid(row=1, column=0, padx=5, pady=5)
 
-        tk.Button(cadre, text="Top to bottom", width=18, command=lambda: self.filtres.ajouter_objet("top_to_bottom", LARGEUR, HAUTEUR)).grid(row=1, column=1, padx=5, pady=5)
+        tk.Button(cadre, text="Top to bottom", width=18, command=lambda: self.filtres.ajouter_cerf("top_to_bottom", LARGEUR, HAUTEUR)).grid(row=1, column=1, padx=5, pady=5)
 
         self.lancer_video()
 
