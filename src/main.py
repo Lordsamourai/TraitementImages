@@ -1,89 +1,107 @@
-#A face detection
-#python -m pip uninstall opencv-python -y
-#python -m pip install opencv-python==4.10.0.84
-#python -c "import cv2; print(cv2.__version__); print(hasattr(cv2, 'CascadeClassifier'))"
+import tkinter as tk
+from tkinter import messagebox
 
 import cv2 as cv
-import numpy as np
-from matplotlib import pyplot as plt
+from PIL import Image, ImageTk
 
-face_cascade = cv.CascadeClassifier('../haar/haarcascade_frontalface_alt.xml')
-face_cascade_eyes = cv.CascadeClassifier('../haar/haarcascade_eye_tree_eyeglasses.xml')
+from filtres import Filtres
 
-deer = cv.imread('../images/deer.png', cv.IMREAD_UNCHANGED)
-red_noise = cv.imread('../images/red_noise.png', cv.IMREAD_UNCHANGED)
+LARGEUR, HAUTEUR = 960, 540
 
-cap = cv.VideoCapture('../images/video1.mp4')
+class Application:
+    def __init__(self, fenetre):
 
-while cap.isOpened():
+        # Fenêtre principale
+        self.fenetre = fenetre
+        self.fenetre.title("MerryChristmas.exe")
 
-    ret, frame = cap.read()
+        self.filtres = Filtres()
+        self.capture = None
+        self.image_tk = None
 
-    if not ret:
-        break
+        # Canvas pour afficher la vidéo
+        self.canvas = tk.Canvas(fenetre, width=LARGEUR, height=HAUTEUR, bg="black")
+        self.canvas.pack()
 
-    gray = cv.cvtColor(frame, cv.COLOR_BGR2GRAY)
+        cadre = tk.Frame(fenetre)
+        cadre.pack(pady=10)
 
-    # Détecter les visages
-    faces = face_cascade.detectMultiScale(gray, 1.1, 5)
-    eyes = face_cascade_eyes.detectMultiScale(gray, 1.1, 5)
+        # Boutons pour activer/désactiver les filtres
+        # Les boutons si dessous appellent une fonction qui permet de faire des actions avec les filtres
+        self.btn_bois = tk.Button(cadre, text="Deer wood : OFF", width=18, command=lambda: self.change_state("wood", self.btn_bois, "Deer wood"))
+        self.btn_bois.grid(row=0, column=0, padx=5)
 
-    for (x, y, w, h) in faces:
-        center = (x + w//2, y + h//2)
-        radius = int(max(w, h) / 2)
-        # cv.circle(frame, center, radius, (0, 0, 255), 4)
+        self.btn_nez = tk.Button(cadre, text="Red nose : OFF", width=18, command=lambda: self.change_state("nose", self.btn_nez, "Red nose"))
+        self.btn_nez.grid(row=0, column=1, padx=5)
 
-        deer_w = int(w * 1.6)
-        deer_h = int(deer_w * deer.shape[0] / deer.shape[1])
+        # Permet de tout supprimer les objets et les filtres
+        tk.Button(cadre, text="Delete all", width=18, command=self.remove_all).grid(row=0, column=3, padx=5)
 
-        # Permet de resize
-        deer = cv.resize(deer, (deer_w, deer_h))
+        # Les 2 boutons qui permettent de faire apparaitre des objets en mouvement
+        tk.Button(cadre, text="Left to right", width=18, command=lambda: self.filtres.add_object("horizontal", LARGEUR, HAUTEUR)).grid(row=1, column=0, padx=5, pady=5)
 
-        pos_x = x + (w - deer_w) // 2
-        pos_y = y - int(h / 2)
+        tk.Button(cadre, text="Top to bottom", width=18, command=lambda: self.filtres.add_object("vertical", LARGEUR, HAUTEUR)).grid(row=1, column=1, padx=5, pady=5)
 
-        roi = frame[pos_y:pos_y+deer_h, pos_x:pos_x+deer_w]
+        self.start()
 
-            # Appliquer la transparence
-        alpha = deer[:, :, 3] / 255.0
+    # Fonction qui permet de changer l'état d'un filtre
+    def change_state(self, nom, bouton, libelle):
+        actif = self.filtres.change_state(nom)
+        bouton.config(text=f"{libelle} : {'ON' if actif else 'OFF'}")
 
-        for c in range(3):
-            roi[:, :, c] = (
-                alpha * deer[:, :, c] +
-                (1 - alpha) * roi[:, :, c]
-            ).astype(np.uint8)
+    # Fonction qui permet de supprimer tout les filtres et objets
+    def remove_all(self):
+        self.filtres.remove_all()
+        self.btn_bois.config(text="Deer wood : OFF")
+        self.btn_nez.config(text="Red noise : OFF")
 
-    for (x, y, w, h) in faces:
+    # Fonction qui permet de démarrer la caméra et de lire le flux vidéo
+    def start(self):
+        self.capture = cv.VideoCapture(0)
 
-        # On prend les valeurs de x et y 
-        red_noise_w = int(w * 0.80)
-        red_noise_h = int(red_noise_w * red_noise.shape[0] / red_noise.shape[1])
+        # Définir la résolution de la caméra
+        self.capture.set(cv.CAP_PROP_FRAME_WIDTH, 1280)
+        self.capture.set(cv.CAP_PROP_FRAME_HEIGHT, 720)
 
-        # Permet de resize
-        red_noise = cv.resize(red_noise, (red_noise_w, red_noise_h))
+        if not self.capture.isOpened():
+            messagebox.showerror("Erreur", "Impossible d'ouvrir la caméra.")
+            return
 
-        pos_x = x + (w - red_noise_w) // 2
-        pos_y = y + int(h / 4)
+        self.read()
 
-        if (pos_x >= 0 and pos_y >= 0 and
-            pos_x + red_noise_w <= frame.shape[1] and
-            pos_y + red_noise_h <= frame.shape[0]):
+    # Fonction qui permet de lire le flux vidéo et d'appliquer les filtres
+    def read(self):
+        succes, frame = self.capture.read()
 
-            roi = frame[pos_y:pos_y+red_noise_h, pos_x:pos_x+red_noise_w]
+        if not succes:
+            self.fenetre.after(30, self.read)
+            return
 
-            # Appliquer la transparence
-            alpha = red_noise[:, :, 3] / 255.0
+        # Redimensionnement de l'image
+        frame = cv.resize(frame, (LARGEUR, HAUTEUR))
 
-            for c in range(3):
-                roi[:, :, c] = (
-                    alpha * red_noise[:, :, c] +
-                    (1 - alpha) * roi[:, :, c]
-                ).astype(np.uint8)
+        # Application des filtres
+        frame = self.filtres.apply(frame)
 
-    cv.imshow('Red Noise', frame)
+        # Conversion BGR vers RGB
+        rgb = cv.cvtColor(frame, cv.COLOR_BGR2RGB)
 
-    if cv.waitKey(25) & 0xFF == ord('q'):
-        break
+        # Affichage dans Tkinter
+        self.image_tk = ImageTk.PhotoImage(Image.fromarray(rgb))
 
-cap.release()
-cv.destroyAllWindows()
+        self.canvas.delete("all")
+        self.canvas.create_image(0, 0, anchor="nw", image=self.image_tk)
+
+        # Actualisation du flux (environ 30 FPS)
+        self.fenetre.after(30, self.read)
+
+    def close(self):
+        if self.capture is not None:
+            self.capture.release()
+        self.fenetre.destroy()
+
+if __name__ == "__main__":
+    fenetre = tk.Tk()
+    application = Application(fenetre)
+    fenetre.protocol("WM_DELETE_WINDOW", application.close)
+    fenetre.mainloop()
