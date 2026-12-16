@@ -68,6 +68,9 @@ class Filtres:
 
     # Détecter si une main est levée
     def manage_hands(self, frame, visages):
+        # On vide la liste des mains détectées
+        self.mains = []
+
         hauteur = frame.shape[0]
 
         rgb = cv.cvtColor(frame, cv.COLOR_BGR2RGB)
