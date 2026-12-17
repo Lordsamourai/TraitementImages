@@ -1,245 +1,107 @@
-### -------------------------------
-### -------- Commands -------------
-### -------------------------------
-
-#python -m pip uninstall opencv-python -y
-#python -m pip install opencv-python==4.10.0.84
-#python -m pip install mediapipe
-
-### -------------------------------
-### --------- Imports -------------
-### -------------------------------
+import tkinter as tk
+from tkinter import messagebox
 
 import cv2 as cv
-import numpy as np
-from matplotlib import pyplot as plt
-import mediapipe as mp
-import time
+from PIL import Image, ImageTk
 
-### -------------------------------
-### ---------- Config -------------
-### -------------------------------
+from filtres import Filtres
 
-face_cascade = cv.CascadeClassifier('../haar/haarcascade_frontalface_alt.xml')
-face_cascade_eyes = cv.CascadeClassifier('../haar/haarcascade_eye_tree_eyeglasses.xml')
+LARGEUR, HAUTEUR = 960, 540
 
-deer = cv.imread('../images/deer.png', cv.IMREAD_UNCHANGED)
-red_noise = cv.imread('../images/red_noise.png', cv.IMREAD_UNCHANGED)
+class Application:
+    def __init__(self, fenetre):
 
-# Détection des mains avec MediaPipe Tasks
+        # Fenêtre principale
+        self.fenetre = fenetre
+        self.fenetre.title("MerryChristmas.exe")
 
-BaseOptions = mp.tasks.BaseOptions
-HandLandmarker = mp.tasks.vision.HandLandmarker
-HandLandmarkerOptions = mp.tasks.vision.HandLandmarkerOptions
-VisionRunningMode = mp.tasks.vision.RunningMode
+        self.filtres = Filtres()
+        self.capture = None
+        self.image_tk = None
 
-options = HandLandmarkerOptions(
-    base_options=BaseOptions(
-        model_asset_path="../tasks/hand_landmarker.task"
-    ),
-    running_mode=VisionRunningMode.VIDEO,
-    num_hands=2
-)
+        # Canvas pour afficher la vidéo
+        self.canvas = tk.Canvas(fenetre, width=LARGEUR, height=HAUTEUR, bg="black")
+        self.canvas.pack()
 
-hands = HandLandmarker.create_from_options(options)
+        cadre = tk.Frame(fenetre)
+        cadre.pack(pady=10)
 
-hand_was_raised = False
+        # Boutons pour activer/désactiver les filtres
+        # Les boutons si dessous appellent une fonction qui permet de faire des actions avec les filtres
+        self.btn_bois = tk.Button(cadre, text="Deer wood : OFF", width=18, command=lambda: self.change_state("wood", self.btn_bois, "Deer wood"))
+        self.btn_bois.grid(row=0, column=0, padx=5)
 
-### -------------------------------
-### ---------- Camera -------------
-### -------------------------------
+        self.btn_nez = tk.Button(cadre, text="Red nose : OFF", width=18, command=lambda: self.change_state("nose", self.btn_nez, "Red nose"))
+        self.btn_nez.grid(row=0, column=1, padx=5)
 
-# Open the default camera
-cam = cv.VideoCapture(0)
+        # Permet de tout supprimer les objets et les filtres
+        tk.Button(cadre, text="Delete all", width=18, command=self.remove_all).grid(row=0, column=3, padx=5)
 
-cam.set(cv.CAP_PROP_FRAME_WIDTH, 1280)
-cam.set(cv.CAP_PROP_FRAME_HEIGHT, 720)
+        # Les 2 boutons qui permettent de faire apparaitre des objets en mouvement
+        tk.Button(cadre, text="Left to right", width=18, command=lambda: self.filtres.add_object("horizontal", LARGEUR, HAUTEUR)).grid(row=1, column=0, padx=5, pady=5)
 
-# Get the default frame width and height
-frame_width = int(cam.get(cv.CAP_PROP_FRAME_WIDTH))
-frame_height = int(cam.get(cv.CAP_PROP_FRAME_HEIGHT))
+        tk.Button(cadre, text="Top to bottom", width=18, command=lambda: self.filtres.add_object("vertical", LARGEUR, HAUTEUR)).grid(row=1, column=1, padx=5, pady=5)
 
-# Création de la vidéo
-fourcc = cv.VideoWriter_fourcc(*'mp4v')
-out = cv.VideoWriter(
-    'output.mp4',
-    fourcc,
-    20.0,
-    (frame_width, frame_height)
-)
+        self.start()
 
-# Création d'une fenêtre redimensionnable
-cv.namedWindow('Camera', cv.WINDOW_NORMAL)
+    # Fonction qui permet de changer l'état d'un filtre
+    def change_state(self, nom, bouton, libelle):
+        actif = self.filtres.change_state(nom)
+        bouton.config(text=f"{libelle} : {'ON' if actif else 'OFF'}")
 
-# Taille de la fenêtre
-cv.resizeWindow('Camera', 1280, 800)
+    # Fonction qui permet de supprimer tout les filtres et objets
+    def remove_all(self):
+        self.filtres.remove_all()
+        self.btn_bois.config(text="Deer wood : OFF")
+        self.btn_nez.config(text="Red noise : OFF")
 
-### -------------------------------
-### --------- Fonctions -----------
-### -------------------------------
+    # Fonction qui permet de démarrer la caméra et de lire le flux vidéo
+    def start(self):
+        self.capture = cv.VideoCapture(0)
 
-def overlay_transparent(frame, overlay, x, y):
+        # Définir la résolution de la caméra
+        self.capture.set(cv.CAP_PROP_FRAME_WIDTH, 1280)
+        self.capture.set(cv.CAP_PROP_FRAME_HEIGHT, 720)
 
-    frame_h, frame_w = frame.shape[:2]
-    overlay_h, overlay_w = overlay.shape[:2]
+        if not self.capture.isOpened():
+            messagebox.showerror("Erreur", "Impossible d'ouvrir la caméra.")
+            return
 
-    # Calcul de la zone visible dans la caméra
-    x1 = max(x, 0)
-    y1 = max(y, 0)
+        self.read()
 
-    x2 = min(x + overlay_w, frame_w)
-    y2 = min(y + overlay_h, frame_h)
+    # Fonction qui permet de lire le flux vidéo et d'appliquer les filtres
+    def read(self):
+        succes, frame = self.capture.read()
 
-    # Rien à afficher si l'image est complètement hors cadre
-    if x1 >= x2 or y1 >= y2:
-        return
+        if not succes:
+            self.fenetre.after(30, self.read)
+            return
 
-    # Coordonnées correspondantes dans l'image originale
-    ox1 = x1 - x
-    oy1 = y1 - y
+        # Redimensionnement de l'image
+        frame = cv.resize(frame, (LARGEUR, HAUTEUR))
 
-    ox2 = ox1 + (x2 - x1)
-    oy2 = oy1 + (y2 - y1)
+        # Application des filtres
+        frame = self.filtres.apply(frame)
 
-    # Découpage de l'image
-    overlay_crop = overlay[oy1:oy2, ox1:ox2]
+        # Conversion BGR vers RGB
+        rgb = cv.cvtColor(frame, cv.COLOR_BGR2RGB)
 
-    # Extraction de la transparence
-    if overlay_crop.shape[2] == 4:
+        # Affichage dans Tkinter
+        self.image_tk = ImageTk.PhotoImage(Image.fromarray(rgb))
 
-        alpha = overlay_crop[:, :, 3:4] / 255.0
+        self.canvas.delete("all")
+        self.canvas.create_image(0, 0, anchor="nw", image=self.image_tk)
 
-        overlay_rgb = overlay_crop[:, :, :3]
+        # Actualisation du flux (environ 30 FPS)
+        self.fenetre.after(30, self.read)
 
-    else:
-        alpha = np.ones((*overlay_crop.shape[:2], 1))
-        overlay_rgb = overlay_crop
+    def close(self):
+        if self.capture is not None:
+            self.capture.release()
+        self.fenetre.destroy()
 
-    # Zone correspondante dans la caméra
-    roi = frame[y1:y2, x1:x2]
-
-    # Superposition
-    frame[y1:y2, x1:x2] = (
-        alpha * overlay_rgb +
-        (1 - alpha) * roi
-    ).astype(np.uint8)
-
-while True:
-
-    ret, frame = cam.read()
-
-    if not ret:
-        break
-
-    gray = cv.cvtColor(frame, cv.COLOR_BGR2GRAY)
-
-    # Détecter les visages
-    faces = face_cascade.detectMultiScale(gray, 1.1, 4)
-    eyes = face_cascade_eyes.detectMultiScale(gray, 1.1, 4)
-
-    ### -------------------------------
-    ### ----------- Mains -------------
-    ### -------------------------------
-
-    # Détection des mains
-    rgb = cv.cvtColor(frame, cv.COLOR_BGR2RGB)
-
-    mp_image = mp.Image(
-        image_format=mp.ImageFormat.SRGB,
-        data=rgb
-    )
-
-    timestamp_ms = int(time.monotonic() * 1000)
-
-    results = hands.detect_for_video(mp_image, timestamp_ms)
-
-    hand_raised = False
-
-    if results.hand_landmarks and len(faces) > 0:
-
-        # Position du haut de la tête
-        face_y = min(y for (x, y, w, h) in faces)
-
-        for hand in results.hand_landmarks:
-
-            # Position du poignet (landmark 0)
-            wrist = hand[0]
-
-            wrist_y = int(wrist.y * frame.shape[0])
-
-            # Main au-dessus de la tête
-            if wrist_y < face_y:
-                hand_raised = True
-
-    # Détecter le passage de main baissée à main levée
-    if hand_raised and not hand_was_raised:
-        cv.putText(
-                                frame,
-                                "MAIN LEVEE !",
-                                (30, 50),
-                                cv.FONT_HERSHEY_SIMPLEX,
-                                1,
-                                (0, 255, 0),
-                                2
-                            )
-
-    hand_was_raised = hand_raised
-
-    ### -------------------------------
-    ### ---------- Visages ------------
-    ### -------------------------------
-
-    for (x, y, w, h) in faces:
-
-        deer_w = int(w * 1.8)
-        deer_h = int(deer_w * deer.shape[0] / deer.shape[1])
-
-        pos_x = x + (w - deer_w) // 2
-        pos_y = y - int(h * 0.8)
-
-        deer_resized = cv.resize(deer, (deer_w, deer_h))
-
-        overlay_transparent(
-            frame,
-            deer_resized,
-            pos_x,
-            pos_y
-        )
-
-    ### -------------------------------
-    ### ------------ Nez --------------
-    ### -------------------------------
-
-    for (x, y, w, h) in faces:
-
-        red_noise_w = int(w * 0.80)
-        red_noise_h = int(
-            red_noise_w * red_noise.shape[0] / red_noise.shape[1]
-        )
-
-        pos_x = x + (w - red_noise_w) // 2
-        pos_y = y + int(h * 0.35)
-
-        red_noise_resized = cv.resize(
-            red_noise,
-            (red_noise_w, red_noise_h)
-        )
-
-        overlay_transparent(
-            frame,
-            red_noise_resized,
-            pos_x,
-            pos_y
-        )
-
-    # Write the frame to the output file
-    out.write(frame)
-    cv.imshow('Camera', frame)
-
-    if cv.waitKey(25) & 0xFF == ord('q'):
-        break
-
-hands.close()
-cam.release()
-out.release()
-cv.destroyAllWindows()
+if __name__ == "__main__":
+    fenetre = tk.Tk()
+    application = Application(fenetre)
+    fenetre.protocol("WM_DELETE_WINDOW", application.close)
+    fenetre.mainloop()
