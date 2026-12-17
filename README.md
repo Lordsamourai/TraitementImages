@@ -2,6 +2,8 @@
 
 ## 🚀 Quick Start
 
+Auteurs : Virgile Marion et Arthur Durand
+
 ### Set up the environment
 
 ```bash
