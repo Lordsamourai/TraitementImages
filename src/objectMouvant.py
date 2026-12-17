@@ -1,6 +1,14 @@
+# -----------------------------------------------------
+# --------------------- IMPORT ------------------------
+# -----------------------------------------------------
+
 import cv2 as cv
 import numpy as np
 import random
+
+# -----------------------------------------------------
+# --------------------- UTILS -------------------------
+# -----------------------------------------------------
 
 # Fonction pour redimensionner une image en gardant le ratio et éviter les rendus bizarres
 def resize(image, largeur):
@@ -46,6 +54,10 @@ def overlay_transparent(frame, overlay, x, y):
         alpha * overlay_rgb +
         (1 - alpha) * roi
     ).astype(np.uint8)
+
+# -----------------------------------------------------
+# -------------------- OBJECTS ------------------------
+# -----------------------------------------------------
 
 # Classe qui gère les objets en mouvement
 class ObjectMouvant:

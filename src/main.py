@@ -1,12 +1,23 @@
+# -----------------------------------------------------
+# --------------------- IMPORT ------------------------
+# -----------------------------------------------------
+
 import tkinter as tk
 from tkinter import messagebox
-
 import cv2 as cv
 from PIL import Image, ImageTk
 
 from filtres import Filtres
 
+# -----------------------------------------------------
+# --------------------- CONFIG ------------------------
+# -----------------------------------------------------
+
 LARGEUR, HAUTEUR = 960, 540
+
+# -----------------------------------------------------
+# ------------------ APPLICATION ----------------------
+# -----------------------------------------------------
 
 class Application:
     def __init__(self, fenetre):
@@ -39,9 +50,12 @@ class Application:
 
         # Les 2 boutons qui permettent de faire apparaitre des objets en mouvement
         tk.Button(cadre, text="Left to right", width=18, command=lambda: self.filtres.add_object("horizontal", LARGEUR, HAUTEUR)).grid(row=1, column=0, padx=5, pady=5)
-
         tk.Button(cadre, text="Top to bottom", width=18, command=lambda: self.filtres.add_object("vertical", LARGEUR, HAUTEUR)).grid(row=1, column=1, padx=5, pady=5)
 
+        # Bouton filtre crayon
+        self.btn_crayon = tk.Button(cadre, text="Crayon : OFF", width=18, command=lambda: self.change_state("crayon", self.btn_crayon, "Crayon"))
+        self.btn_crayon.grid(row=0, column=2, padx=5)
+        
         self.start()
 
     # Fonction qui permet de changer l'état d'un filtre
@@ -54,6 +68,7 @@ class Application:
         self.filtres.remove_all()
         self.btn_bois.config(text="Deer wood : OFF")
         self.btn_nez.config(text="Red noise : OFF")
+        self.btn_crayon.config(text="Crayon : OFF")
 
     # Fonction qui permet de démarrer la caméra et de lire le flux vidéo
     def start(self):
@@ -99,6 +114,10 @@ class Application:
         if self.capture is not None:
             self.capture.release()
         self.fenetre.destroy()
+
+# -----------------------------------------------------
+# --------------------- MAIN --------------------------
+# -----------------------------------------------------
 
 if __name__ == "__main__":
     fenetre = tk.Tk()

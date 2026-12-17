@@ -1,3 +1,7 @@
+# -----------------------------------------------------
+# --------------------- IMPORT ------------------------
+# -----------------------------------------------------
+
 from pathlib import Path
 import cv2 as cv
 import mediapipe as mp
@@ -5,12 +9,20 @@ import time
 
 from objectMouvant import ObjectMouvant, overlay_transparent
 
+# -----------------------------------------------------
+# --------------------- CONFIG ------------------------
+# -----------------------------------------------------
+
 #Ici on définit les chemins vers les fichiers nécessaires pour trouver les images et haarcascade
 DOSSIER = Path(__file__).parent
 FACE_PATH = DOSSIER / ".." / "haar" / "haarcascade_frontalface_alt.xml"
 WOOD_PATH = DOSSIER / ".." / "images" / "wood_deer.png"
 NOSE_PATH = DOSSIER / ".." / "images" / "red_nose.png"
 DEER_PATH = DOSSIER / ".." / "images" / "deer.png"
+
+# -----------------------------------------------------
+# --------------------- FILTRES -----------------------
+# -----------------------------------------------------
 
 # Classe pour les filtres
 class Filtres:
@@ -24,6 +36,7 @@ class Filtres:
 
         self.wood_actif = False
         self.nose_actif = False
+        self.crayon_actif = False
 
         # Liste des images en mouvement
         self.objects = []
@@ -64,6 +77,7 @@ class Filtres:
     def remove_all(self):
         self.wood_actif = False
         self.nose_actif = False
+        self.crayon_actif = False
         self.objects.clear()
 
     # Détecter si une main est levée
@@ -211,7 +225,7 @@ class Filtres:
                     nose_resized,
                     pos_x,
                     pos_y
-                )
+                )  
 
     # Fonction qui permet tout simplement d'appliquer tout les filtres sur une frame
     def apply(self, frame):
@@ -232,6 +246,17 @@ class Filtres:
         # Ici on appelle la fonction qui gére les filtres sur le visage
         self.apply_filters(frame, visages)
 
+        # Filtre dessin au crayon appliqué à toute l'image
+        if self.crayon_actif:
+            crayon, crayon_gray = cv.pencilSketch(
+                frame,
+                sigma_s=60,
+                sigma_r=0.07,
+                shade_factor=0.05
+            )
+
+            frame = cv.cvtColor(crayon, cv.COLOR_GRAY2BGR)
+
         return frame
     
     # Fonction qui permet de changer l'état d'un filtre 
@@ -242,3 +267,6 @@ class Filtres:
         if nom == "nose":
             self.nose_actif = not self.nose_actif
             return self.nose_actif
+        if nom == "crayon":
+            self.crayon_actif = not self.crayon_actif
+            return self.crayon_actif
